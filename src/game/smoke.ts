@@ -111,6 +111,22 @@ assert(logOf(probe).includes('Buy what?'), 'an unknown good must be rejected')
 probe.execute('price potion 0')
 assert(logOf(probe).includes('above 0'), 'a zero price must be rejected')
 
+// A numeric prefix must not turn a typo into a purchase or a new price
+for (const input of ['4x', '2.9', '1e2', '9007199254740993']) {
+  const store = freshShop(7)
+  const price = store.state.price.torch
+  store.execute(`buy potion ${input}`)
+  assert(logOf(store).includes('Buy how many?'), `reject quantity ${input}`)
+  assert(store.state.stock.potion === 0 && store.state.gold === START_GOLD, 'no stock or gold changes')
+  store.execute(`price torch ${input}`)
+  assert(logOf(store).includes('Set a price above 0'), `reject price ${input}`)
+  assert(store.state.price.torch === price, 'preserve the previous price')
+  assert(store.state.slot === 0, 'invalid numbers do not spend a slot')
+}
+
+probe.execute('buy potion')
+assert(probe.state.stock.potion === 1, 'an omitted quantity still buys one item')
+
 // A full run: buy at wholesale, sell at a fair price, bank the goal
 const merchant = freshShop(20261225)
 let days = 0

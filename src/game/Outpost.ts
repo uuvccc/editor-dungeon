@@ -19,6 +19,14 @@ const CLERK_UPKEEP = 8
 const EVENT_CHANCE = 0.55
 const REP_GOOD_DAY = 6
 
+function parsePositiveInteger(text: string | undefined) {
+  if (!text || !/^\d+$/.test(text)) {
+    return undefined
+  }
+  const value = Number(text)
+  return Number.isSafeInteger(value) && value > 0 ? value : undefined
+}
+
 export class Outpost {
   state: ShopState
   private seed: number
@@ -266,8 +274,8 @@ export class Outpost {
       this.push('Buy what? Usage: buy potion|torch|ration <qty>')
       return
     }
-    const wanted = words.length > 1 ? Number.parseInt(words[1], 10) : 1
-    if (!Number.isFinite(wanted) || wanted <= 0) {
+    const wanted = parsePositiveInteger(words[1] ?? '1')
+    if (wanted === undefined) {
       this.push(`Buy how many? Usage: buy ${good.id} <qty>`)
       return
     }
@@ -303,8 +311,8 @@ export class Outpost {
       this.push('Price what? Usage: price potion|torch|ration <gold>')
       return
     }
-    const value = words.length > 1 ? Number.parseInt(words[1], 10) : NaN
-    if (!Number.isFinite(value) || value <= 0) {
+    const value = parsePositiveInteger(words[1])
+    if (value === undefined) {
       this.push(`Set a price above 0: price ${good.id} <gold>`)
       return
     }
