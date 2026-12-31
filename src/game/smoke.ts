@@ -1,6 +1,6 @@
 import { Outpost } from './Outpost'
 import { renderPanel } from './render'
-import { GOODS, GOAL_GOLD, START_GOLD } from './world'
+import { EVENTS, GOODS, GOAL_GOLD, SHOP_DESC, START_GOLD } from './world'
 
 function assert(condition: boolean, message: string) {
   if (!condition) {
@@ -110,6 +110,51 @@ probe.execute('buy nonsense 2')
 assert(logOf(probe).includes('Buy what?'), 'an unknown good must be rejected')
 probe.execute('price potion 0')
 assert(logOf(probe).includes('above 0'), 'a zero price must be rejected')
+
+// Render every headline and look entry within the panel, with aligned continuations.
+const layout = freshShop(123)
+const input = 'buy potion 4' + ' '.repeat(60)
+for (const event of EVENTS) {
+  const news = event.id === 'thieves' ? event.text + ' (30 gold)' : event.text
+  layout.state.news = news
+  layout.state.log = []
+  layout.execute('look')
+  const panel = renderPanel(layout.state, input, true).split('\n')
+  assert(panel[panel.length - 1] === '> ' + input, 'render must preserve the input line exactly')
+  assert(panel.slice(0, -1).every((line) => line.length <= 58), 'panel must fit 58 columns: ' + event.id)
+
+  const start = panel.findIndex((line) => line.startsWith(' ◇ '))
+  const end = panel.findIndex((line) => line.startsWith('   Upgrades'))
+  assert(start >= 0 && end > start, 'headline must have its own prefix')
+  const newsLines = panel.slice(start, end)
+  assert(newsLines.slice(1).every((line) => line.startsWith('   ')), 'headline continuations must align')
+  assert(newsLines.map((line) => line.slice(3)).join(' ') === news, 'headline must preserve all words')
+
+  const entries: string[][] = []
+  for (const line of panel.slice(end + 2)) {
+    if (line.startsWith('  · ')) entries.push([line.slice(4)])
+    else if (line.startsWith('    ') && entries.length) entries[entries.length - 1].push(line.slice(4))
+  }
+  assert(entries.map((lines) => lines.join(' ')).join('|') === [...SHOP_DESC, news].join('|'),
+    'look must preserve the separate description entries and news')
+}
+
+// Width boundary, unchanged short lines, and the hard-wrap fallback for long unbroken text.
+layout.state.news = 'a'.repeat(55)
+layout.state.log = ['Short entry.', 'b'.repeat(54), 'c'.repeat(55)]
+const boundary = renderPanel(layout.state, '', false).split('\n')
+assert(boundary.includes(' ◇ ' + 'a'.repeat(55)), 'exact-width headline must stay on one line')
+assert(boundary.includes('  · Short entry.'), 'short log entry must stay unchanged')
+assert(boundary.includes('  · ' + 'b'.repeat(54)), 'exact-width log entry must stay on one line')
+const longEntry = boundary.indexOf('  · ' + 'c'.repeat(54))
+assert(longEntry >= 0 && boundary[longEntry + 1] === '    c', 'long unbroken log entry must wrap without losing text')
+assert(boundary[boundary.length - 1] === '> ', 'empty input line must stay unchanged')
+
+layout.state.news = 'x'.repeat(54) + '🌟'
+const unicode = renderPanel(layout.state, '', false).split('\n')
+const unicodeStart = unicode.indexOf(' ◇ ' + 'x'.repeat(54))
+assert(unicodeStart >= 0 && unicode[unicodeStart + 1] === '   🌟', 'hard-wrapping must keep Unicode surrogate pairs intact')
+
 
 // A full run: buy at wholesale, sell at a fair price, bank the goal
 const merchant = freshShop(20261225)
